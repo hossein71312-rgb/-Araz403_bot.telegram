@@ -2,7 +2,6 @@ import json, os, shutil, subprocess, datetime
 import requests
 import jdatetime
 import arabic_reshaper
-from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
@@ -20,10 +19,14 @@ WEEKDAY_FA = {0: "دوشنبه", 1: "سه‌شنبه", 2: "چهارشنبه", 3:
 WEEKDAY_EN = {0: "Monday", 1: "Tuesday", 2: "Wednesday", 3: "Thursday", 4: "Friday", 5: "Saturday", 6: "Sunday"}
 SHAMSI_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
                  "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
+GREG_MONTHS = ["January", "February", "March", "April", "May", "June",
+               "July", "August", "September", "October", "November", "December"]
 
 
 def shape(text):
-    return get_display(arabic_reshaper.reshape(text))
+    # only join the Persian letters into their connected forms; we build the
+    # final left-to-right visual order ourselves, so no bidi reordering here
+    return arabic_reshaper.reshape(text)
 
 
 def api(method, data=None, files=None):
@@ -37,15 +40,11 @@ def api(method, data=None, files=None):
 def build_texts(channel):
     now = datetime.datetime.now()
     wd = now.weekday()
-    greg = now.strftime("%d %B %Y")
+    greg = "%d %s %d" % (now.day, GREG_MONTHS[now.month - 1], now.year)
     j = jdatetime.date.fromgregorian(date=now.date())
-    shamsi = "%d %s %d" % (j.day, SHAMSI_MONTHS[j.month - 1], j.year)
-    return [
-        shape("%s | %s" % (WEEKDAY_FA[wd], WEEKDAY_EN[wd])),
-        greg,
-        shape(shamsi),
-        shape(channel),
-    ]
+    shamsi = "%d %s %d" % (j.day, shape(SHAMSI_MONTHS[j.month - 1]), j.year)
+    weekday_line = "%s | %s" % (shape(WEEKDAY_FA[wd]), WEEKDAY_EN[wd])
+    return [weekday_line, greg, shamsi, channel]
 
 
 def ease(t):
