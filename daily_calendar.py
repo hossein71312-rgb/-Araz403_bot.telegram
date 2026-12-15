@@ -87,10 +87,12 @@ def ensure_background():
 
 
 def get_font(path, size):
+    # موتور BASIC اجباری است چون شکل‌دهی و RTL را خودمان انجام می‌دهیم
+    # (در غیر این صورت raqm دوباره bidi می‌زند و متن وارونه می‌شود)
     try:
-        return ImageFont.truetype(path, size)
+        return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.BASIC)
     except Exception:
-        return ImageFont.truetype(FONT_FALLBACK, size)
+        return ImageFont.truetype(FONT_FALLBACK, size, layout_engine=ImageFont.Layout.BASIC)
 
 
 def build_texts():
