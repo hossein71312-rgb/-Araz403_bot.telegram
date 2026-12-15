@@ -1,0 +1,37 @@
+name: Post to Telegram
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "post / force / test"
+        default: "post"
+  schedule:
+    - cron: "5 5-18 * * *"
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install requests
+
+      - name: Run bot
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: python post_telegram.py ${{ github.event.inputs.mode || 'post' }}
+
+      - name: Save state
+        run: |
+          git config user.name "asia-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if ! git diff --quiet state_telegram.json 2>/dev/null; then
+            git add state_telegram.json
+            git commit -m "update state"
+            git push
+          fi
