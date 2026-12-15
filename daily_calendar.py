@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-کارت تاریخ روزانه - نسخه زیبا و سینمایی
-شبیه ویدیوهای گل و منظره بارانی با انیمیشن نرم متن فارسی
+کارت تاریخ روزانه - نسخه نستعلیق
+تاریخ بزرگ + نام کانال، با انیمیشن نرم
 """
 
 import json
@@ -22,6 +22,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 CHAT = os.environ.get("TELEGRAM_CHAT_ID", "@MobileAsia1389")
 BASE = "https://api.telegram.org/bot%s/" % TOKEN
+CHANNEL_NAME = "@MobileAsia1389"   # نام کانال که روی ویدیو نمایش داده می‌شود
 
 # اندازه عمودی مثل ویدیوی نمونه
 W, H = 720, 1280
@@ -41,6 +42,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FONT_FILE = os.path.join(BASE_DIR, "font.ttf")
 FONT_BOLD = FONT_REG = FONT_SEMI = FONT_FILE
 FONT_FALLBACK = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT_LATIN = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 # مسیر پس‌زمینه (اگر نباشد از اینترنت دانلود می‌شود)
 BG_PATH = "bg_tulips.jpg"
@@ -56,10 +58,17 @@ SHAMSI_MONTHS = [
 ]
 
 
+from PIL import features
+HAS_RAQM = features.check("raqm")
+# اگر raqm باشد خودش شکل‌دهی و RTL را انجام می‌دهد (لازم برای نستعلیق)
+RTL_KW = {"direction": "rtl", "language": "fa"} if HAS_RAQM else {}
+
+
 def shape(text: str) -> str:
-    """شکل‌دهی حروف فارسی + ترتیب درست RTL"""
-    reshaped = arabic_reshaper.reshape(text)
-    return get_display(reshaped)
+    """بدون raqm: شکل‌دهی دستی + RTL. با raqm: متن خام."""
+    if HAS_RAQM:
+        return text
+    return get_display(arabic_reshaper.reshape(text))
 
 
 def ensure_background():
@@ -86,38 +95,28 @@ def ensure_background():
         return BG_PATH
 
 
-def get_font(path, size):
-    # موتور BASIC اجباری است چون شکل‌دهی و RTL را خودمان انجام می‌دهیم
-    # (در غیر این صورت raqm دوباره bidi می‌زند و متن وارونه می‌شود)
+def get_font(path, size, bold=False):
+    engine = ImageFont.Layout.RAQM if HAS_RAQM else ImageFont.Layout.BASIC
     try:
-        return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.BASIC)
+        f = ImageFont.truetype(path, size, layout_engine=engine)
+        if bold:
+            try:
+                f.set_variation_by_axes([700])
+            except Exception:
+                pass
+        return f
     except Exception:
-        return ImageFont.truetype(FONT_FALLBACK, size, layout_engine=ImageFont.Layout.BASIC)
+        return ImageFont.truetype(FONT_FALLBACK, size)
 
 
 def build_texts():
     now = datetime.datetime.now()
     wd = now.weekday()
     j = jdatetime.date.fromgregorian(date=now.date())
-
-    # خط اصلی تاریخ
-    main_date = f"{WEEKDAY_FA[wd]} {j.day} {SHAMSI_MONTHS[j.month - 1]}"
-    # خط دوم (اختیاری سال)
-    year_line = f"{j.year}"
-
-    # متن‌های دعاگونه (می‌تونی عوض کنی)
-    line1 = "با شروع روز زیبای امروز براتون دعا می‌کنم"
-    line2 = "عالیه ریشا براتون رقم بخوره و زندگیتون غرق"
-    line3 = "خیر و برکت و آرامش و خوشی باشه"
-    line4 = "با قلبت بنویس: الهی به امید تو"
-
     return {
-        "main": shape(main_date),
-        "year": shape(year_line),
-        "l1": shape(line1),
-        "l2": shape(line2),
-        "l3": shape(line3),
-        "l4": shape(line4),
+        "main": shape(f"{WEEKDAY_FA[wd]} {j.day} {SHAMSI_MONTHS[j.month - 1]}"),
+        "year": shape(f"{j.year}"),
+        "channel": CHANNEL_NAME,
     }
 
 
@@ -129,107 +128,52 @@ def ease_in_out(t):
     return 3 * t**2 - 2 * t**3 if t < 1 else 1
 
 
-def draw_text_with_shadow(draw, pos, text, font, fill, shadow_color=(0, 0, 0, 160), offset=3):
-    x, y = pos
-    # سایه نرم
-    draw.text((x + offset, y + offset), text, font=font, fill=shadow_color)
-    draw.text((x, y), text, font=font, fill=fill)
+def draw_centered(d, text, font, y_center, fill, a, offset_y=0, kw=None, shadow_alpha=150):
+    """متن وسط‌چین (افقی و عمودی) با سایه و محو شدن"""
+    kw = kw or {}
+    l, t, r, b = d.textbbox((0, 0), text, font=font, **kw)
+    x = (W - (r - l)) // 2 - l
+    y = y_center - (t + b) // 2 + offset_y
+    d.text((x + 3, y + 3), text, font=font, fill=(0, 0, 0, int(shadow_alpha * a)), **kw)
+    d.text((x, y), text, font=font, fill=(*fill, int(255 * a)), **kw)
 
 
 def draw_frame(idx, texts, bg_img):
-    """کشیدن یک فریم با انیمیشن نرم"""
-    t = idx / FRAMES  # 0 → 1
+    t = idx / FRAMES
 
-    # کپی از پس‌زمینه و کمی تیره کردن برای خوانایی متن
     base = bg_img.copy().convert("RGBA")
-    # لایه تیره ملایم بالا
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    # گرادیان تیره از بالا برای متن
-    for y in range(0, 550):
-        alpha = int(90 * (1 - y / 550))
-        od.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
+    for y in range(0, 950):
+        od.line([(0, y), (W, y)], fill=(0, 0, 0, int(120 * (1 - y / 950))))
     base = Image.alpha_composite(base, overlay)
 
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
 
-    # فونت‌ها
-    font_main = get_font(FONT_BOLD, 58)
-    font_body = get_font(FONT_SEMI, 34)
-    font_small = get_font(FONT_REG, 30)
-    font_year = get_font(FONT_REG, 28)
+    font_main = get_font(FONT_BOLD, 120, bold=True)
+    font_year = get_font(FONT_REG, 64)
+    font_channel = get_font(FONT_LATIN, 54)
 
-    # ---------- انیمیشن‌ها ----------
-    # تاریخ اصلی: از 0.05 تا 0.35
+    # تاریخ بزرگ
     if t > 0.05:
-        local = min(1.0, (t - 0.05) / 0.28)
-        a = ease_out_cubic(local)
-        offset_y = int((1 - a) * 40)
-        alpha = int(255 * a)
+        a = ease_out_cubic(min(1.0, (t - 0.05) / 0.30))
+        draw_centered(d, texts["main"], font_main, 430, RED_ELEGANT, a,
+                      int((1 - a) * 40), RTL_KW)
 
-        # محاسبه عرض برای وسط‌چین
-        bbox = d.textbbox((0, 0), texts["main"], font=font_main)
-        tw = bbox[2] - bbox[0]
-        x = (W - tw) // 2
-        y = 180 + offset_y
+    # سال
+    if t > 0.22:
+        a = ease_out_cubic(min(1.0, (t - 0.22) / 0.22))
+        draw_centered(d, texts["year"], font_year, 570, SOFT_GOLD, a,
+                      int((1 - a) * 25), RTL_KW)
 
-        # رنگ قرمز زیبا با شفافیت
-        color = (*RED_ELEGANT, alpha)
-        shadow = (0, 0, 0, int(140 * a))
-        d.text((x + 3, y + 3), texts["main"], font=font_main, fill=shadow)
-        d.text((x, y), texts["main"], font=font_main, fill=color)
+    # نام کانال
+    if t > 0.45:
+        a = ease_out_cubic(min(1.0, (t - 0.45) / 0.25))
+        draw_centered(d, texts["channel"], font_channel, 720, WHITE_SOFT, a,
+                      int((1 - a) * 25))
 
-    # سال (کوچک زیر تاریخ)
-    if t > 0.18:
-        local = min(1.0, (t - 0.18) / 0.22)
-        a = ease_out_cubic(local)
-        offset_y = int((1 - a) * 25)
-        alpha = int(220 * a)
-        bbox = d.textbbox((0, 0), texts["year"], font=font_year)
-        tw = bbox[2] - bbox[0]
-        x = (W - tw) // 2
-        y = 260 + offset_y
-        d.text((x + 2, y + 2), texts["year"], font=font_year, fill=(0, 0, 0, int(100 * a)))
-        d.text((x, y), texts["year"], font=font_year, fill=(*SOFT_GOLD, alpha))
-
-    # خطوط دعا
-    body_lines = [
-        (texts["l1"], 0.32, 380),
-        (texts["l2"], 0.42, 450),
-        (texts["l3"], 0.52, 520),
-    ]
-
-    for text, start, y_base in body_lines:
-        if t > start:
-            local = min(1.0, (t - start) / 0.25)
-            a = ease_out_cubic(local)
-            offset_y = int((1 - a) * 30)
-            alpha = int(245 * a)
-            bbox = d.textbbox((0, 0), text, font=font_body)
-            tw = bbox[2] - bbox[0]
-            x = (W - tw) // 2
-            y = y_base + offset_y
-            # سایه
-            d.text((x + 2, y + 2), text, font=font_body, fill=(0, 0, 0, int(120 * a)))
-            d.text((x, y), text, font=font_body, fill=(*WHITE_SOFT, alpha))
-
-    # خط آخر (الهی به امید تو)
-    if t > 0.65:
-        local = min(1.0, (t - 0.65) / 0.22)
-        a = ease_out_cubic(local)
-        offset_y = int((1 - a) * 25)
-        alpha = int(255 * a)
-        bbox = d.textbbox((0, 0), texts["l4"], font=font_small)
-        tw = bbox[2] - bbox[0]
-        x = (W - tw) // 2
-        y = 620 + offset_y
-        d.text((x + 2, y + 2), texts["l4"], font=font_small, fill=(0, 0, 0, int(130 * a)))
-        d.text((x, y), texts["l4"], font=font_small, fill=(*RED_ELEGANT, alpha))
-
-    # ترکیب نهایی
-    out = Image.alpha_composite(base, layer)
-    return out.convert("RGB")
+    return Image.alpha_composite(base, layer).convert("RGB")
 
 
 def build_video():
