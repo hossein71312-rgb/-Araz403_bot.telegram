@@ -1,0 +1,25 @@
+name: Daily Calendar Card
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 3 * * *"
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - run: pip install requests Pillow jdatetime arabic-reshaper python-bidi
+
+      - name: Build and send
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: python daily_calendar.py
