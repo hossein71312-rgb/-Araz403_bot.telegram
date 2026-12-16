@@ -1,0 +1,38 @@
+name: Asia Day Sticker
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 07:15 Asia/Tehran (UTC+3:30)
+    - cron: "45 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asia-day-sticker
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: asia_day/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r asia_day/requirements.txt
+
+      - name: Build and publish today's sticker
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+        run: python asia_day/sticker_bot.py
