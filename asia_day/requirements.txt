@@ -1,0 +1,5 @@
+Pillow>=10.0,<13
+jdatetime>=5.0,<6
+requests>=2.31,<3
+arabic-reshaper>=3.0,<4
+python-bidi>=0.4,<1
