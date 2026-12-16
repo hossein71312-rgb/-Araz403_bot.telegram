@@ -157,27 +157,33 @@ def make_frame(now, frame_no):
 def make_sticker(now=None):
     now = now or datetime.now(TZ)
     ffmpeg = os.getenv("FFMPEG", "ffmpeg")
-    cmd = [ffmpeg, "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
-           "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-           "-an", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",
-           "-b:v", "0", "-crf", "32", "-deadline", "good",
-           "-cpu-used", "4", "-auto-alt-ref", "0",
-           "-t", str(DURATION), "-metadata:s:v:0", "alpha_mode=1",
-           str(OUT)]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        for i in range(FRAMES):
-            proc.stdin.write(make_frame(now, i).tobytes())
-        proc.stdin.close()
-        err = proc.stderr.read().decode("utf-8", "replace")
-        code = proc.wait()
-    except Exception:
-        proc.kill()
-        raise
-    if code != 0:
-        raise RuntimeError("ساخت ویدیوی WEBM ناموفق بود: " + err[-2500:])
+    last_error = ""
+    for crf in (32, 36, 40, 44, 48):
+        cmd = [ffmpeg, "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
+               "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+               "-an", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",
+               "-b:v", "0", "-crf", str(crf), "-deadline", "good",
+               "-cpu-used", "4", "-auto-alt-ref", "0",
+               "-t", str(DURATION), "-metadata:s:v:0", "alpha_mode=1",
+               str(OUT)]
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            for i in range(FRAMES):
+                proc.stdin.write(make_frame(now, i).tobytes())
+            proc.stdin.close()
+            last_error = proc.stderr.read().decode("utf-8", "replace")
+            code = proc.wait()
+        except Exception:
+            proc.kill()
+            raise
+        if code != 0:
+            raise RuntimeError("ساخت ویدیوی WEBM ناموفق بود: " + last_error[-2500:])
+        if OUT.exists() and OUT.stat().st_size <= 256 * 1024:
+            break
     if not OUT.exists() or OUT.stat().st_size == 0:
         raise RuntimeError("فایل استیکر ساخته نشد.")
+    if OUT.stat().st_size > 256 * 1024:
+        raise RuntimeError("حجم استیکر پس از فشرده‌سازی هنوز بیشتر از سقف 256 کیلوبایت تلگرام است.")
     return OUT
 
 
