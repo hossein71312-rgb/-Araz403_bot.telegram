@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(__file__).resolve().parent / "daily_sticker.webp"
 TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
-CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "@MobileAsia1389").strip()
+CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip() or "@MobileAsia1389"
 TZ = ZoneInfo("Asia/Tehran")
 
 W = H = 512
