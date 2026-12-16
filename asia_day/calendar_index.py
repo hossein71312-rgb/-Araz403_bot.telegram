@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 from datetime import date, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import jdatetime
 from hijridate import Gregorian
@@ -24,9 +23,7 @@ def jalali_start(year: int, month: int, day: int) -> date:
 
 
 def build_records() -> list[dict]:
-    # Start on 25 Azar 1405, matching the project kickoff date.
     start = jalali_start(1405, 9, 25)
-    # End on the day before 1 Farvardin 1407, avoiding assumptions about leap years.
     end = jalali_start(1407, 1, 1) - timedelta(days=1)
     records: list[dict] = []
     current = start
@@ -58,7 +55,10 @@ def main() -> None:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps({
         "timezone": TZ_NAME,
-        "range": {"jalali_start": "1405-09-25", "jalali_end": "1406-12-29"},
+        "range": {
+            "jalali_start": records[0]["jalali"],
+            "jalali_end": records[-1]["jalali"],
+        },
         "count": len(records),
         "records": records,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
