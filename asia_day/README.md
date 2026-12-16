@@ -1,27 +1,18 @@
-# Asia Day — استیکر روزشمار
+# Asia Day — استیکر متحرک روزشمار
 
-این بخش مستقل از ربات‌های قبلی مخزن است و هر روز یک استیکر ثابت WebP با تاریخ شمسی تهران می‌سازد و در کانال منتشر می‌کند.
+این بخش مستقل از ربات‌های قبلی مخزن است. هر روز یک استیکر ویدیویی متحرک و شفاف با فرمت WEBM/VP9 می‌سازد و تاریخ شمسی، میلادی و قمری تهران را در کانال منتشر می‌کند.
 
-## تنظیمات موردنیاز
+## تنظیمات
 
-در مخزن GitHub از مسیر **Settings → Secrets and variables → Actions**:
+در GitHub → Settings → Secrets and variables → Actions:
 
-- Secret با نام `TELEGRAM_TOKEN`: توکن ربات تلگرام (این نام از قبل در ورک‌فلوهای فعلی مخزن استفاده شده است).
-- در صورت نیاز، Repository variable با نام `TELEGRAM_CHAT_ID`: آیدی کانال، مانند `@YourPublicChannel`. اگر تعریف نشود، مقدار پیش‌فرض کد `@MobileAsia1389` است.
+- Secret با نام `TELEGRAM_TOKEN`: توکن ربات (همان Secret موجود).
+- در صورت نیاز، Repository variable با نام `TELEGRAM_CHAT_ID`: شناسه کانال مانند `@YourPublicChannel`. مقدار پیش‌فرض کد `@MobileAsia1389` است.
 
-ربات باید مدیر کانال باشد و اجازه ارسال پیام داشته باشد.
+ربات باید مدیر کانال و دارای مجوز ارسال پیام باشد.
 
-## اجرا
+## اجرا و آزمایش
 
-از تب Actions، ورک‌فلو **Asia Day Sticker** را با گزینه Run workflow اجرا کنید. اجرای زمان‌بندی‌شده روزانه نیز فعال است.
+از تب Actions، ورک‌فلو **Asia Day Sticker** را با گزینه Run workflow اجرا کنید. زمان‌بندی روزانه 07:15 به وقت تهران است.
 
-## تست بدون ارسال
-
-در محیط پایتون، وابستگی‌ها را نصب و سپس اجرا کنید:
-
-```bash
-pip install -r asia_day/requirements.txt
-DRY_RUN=1 python asia_day/sticker_bot.py
-```
-
-خروجی در `asia_day/daily_sticker.webp` ساخته می‌شود.
+خروجی ویدیویی 512×512، سه‌ثانیه‌ای و VP9 است. فایل موقت `asia_day/daily_sticker.webm` در اجرای GitHub Actions ساخته می‌شود.
