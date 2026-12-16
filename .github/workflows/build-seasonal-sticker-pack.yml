@@ -1,0 +1,39 @@
+name: Build Mobile Asia Seasonal Sticker Pack
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First Jalali date (YYYY-MM-DD)"
+        required: true
+        default: "1405-09-25"
+      end:
+        description: "Last Jalali date (YYYY-MM-DD)"
+        required: true
+        default: "1406-12-29"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install Python dependencies
+        run: python -m pip install Pillow jdatetime
+      - name: Generate the seasonal sticker pack
+        run: |
+          python asia_day/build_seasonal_pack.py --start "${{ inputs.start }}" --end "${{ inputs.end }}"
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-asia-calendar-stickers
+          path: asia_day/mobile_asia_calendar_1405-1406.zip
+          retention-days: 30
